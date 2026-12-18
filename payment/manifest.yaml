@@ -1,0 +1,78 @@
+apiVersion: v1
+kind: secret
+metadata:
+  name: payment
+  namespace: roboshop
+type: Opaque
+data:
+  AMQP_HOST: "rabbitmq"  # echo "" | base64
+  AMQP_USER: "roboshop" # echo "" | base64
+  AMQP_PASS: "roboshop123"
+---
+apiVersion: v1
+kind: configMap
+metadata:
+  name: payment
+  namespace: roboshop
+data:
+  CART_HOST: "cart"
+  CART_PORT: "8080"
+  USER_HOST: "user"
+  USER_PORT: "8080"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: payment
+    tier: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      project: roboshop
+      component: payment
+      tier: backend
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        component: payment
+        tier: backend
+    spec:
+      containers:
+      - name: payment
+        image: tharun376/payment:1.0.0
+        envfrom:
+        - configMapRef:
+            name: payment
+        - secretRef:
+            name: payment
+        resourcs:
+          requests:
+            cpu: "50m"
+            memory: "64Mi"
+          limits:
+            cpu: "75m"
+            memory: "128Mi"
+        ports:
+        - containerport: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+  namespace: roboshop
+spec:
+  selector:
+    project: roboshop
+    component: payment
+    tier: backend
+  ports:
+  - protocol: TCP
+    port: 8080
+    targetPort: 8080
+  

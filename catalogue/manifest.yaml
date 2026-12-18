@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: configMap
+metadata:
+  name: catalogue
+  namespace: roboshop
+data:
+  MONGO_URL: mongodb://mongodb:27017/catalogue
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogue
+  namespace: roboshop
+  labels:
+    project: roboshop
+    component: catalogue
+    tier: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      project: roboshop
+      component: catalogue
+      tier: backend
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        component: catalogue
+        tier: backend
+    spec:
+      containers:
+      - name: catalogue
+        image: tharun376/catalogue:1.0.0
+        ports:
+        - name: liveness-port
+          containerPort: 8080
+          # we are giving 5 min to start the application
+        startupProbe:
+          httpGet:
+            path: /health
+            port: liveness-port
+          failureThreshold: 30 # if it failes for 30 times, then app is not able to start
+          periodSeconds: 10 # for every 10 seconds this will run
+          # This is for restart if something goes wrong
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: liveness-port
+          failureThreshold: 1
+          periodSeconds: 10
+          # This removes pod from service endpoints if readiness is failed
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: liveness-port
+          failureThreshold: 1
+          periodSeconds: 10
+          initialDelaySeconds: 5 # After startup it waits for 5 seconds
+        envfrom:
+        - configMapRef:
+            name: catalogue
+        resourcs:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "75m"
+            memory: "150Mi"
+        ports:
+        - containerport: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalogue
+  namespace: roboshop
+spec:
+  selector:
+    project: roboshop
+    component: catalogue
+    tier: backend
+  ports:
+  - protocol: TCP
+    port: 8080
+    targetPort: 8080
+  
